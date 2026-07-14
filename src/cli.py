@@ -21,7 +21,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 
-DEFAULT_ROOT_URL = "https://developer.huawei.com/config/llms.txt"
+DEFAULT_ROOT_URL = "https://developer.huawei.com/config/llms.txt?72"
 DEFAULT_OUTPUT_DIR = Path("outputs/current")
 USER_AGENT = "doccenter-llms/0.1"
 

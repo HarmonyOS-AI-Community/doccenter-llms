@@ -7,7 +7,7 @@
 | 项目名称 | doccenter-llms |
 | 文档版本 | v0.1 |
 | 项目目录 | 仓库根目录 |
-| 主索引地址 | `https://developer.huawei.com/config/llms.txt` |
+| 主索引地址 | `https://developer.huawei.com/config/llms.txt?72` |
 | 二级索引地址规则 | `https://developer.huawei.com/consumer/cn/llms/docs-{alias}.txt` |
 | 文档正文来源 | 二级 llms 中的 `.md` 链接 |
 
@@ -51,7 +51,7 @@ HarmonyOS Developer 鸿蒙文档中心已经发布面向 LLM、Agent 和知识�
 主索引地址：
 
 ```text
-https://developer.huawei.com/config/llms.txt
+https://developer.huawei.com/config/llms.txt?72
 ```
 
 主索引结构示例：
@@ -346,7 +346,7 @@ N级目录
 
 ```json
 {
-  "root_llms_url": "https://developer.huawei.com/config/llms.txt",
+  "root_llms_url": "https://developer.huawei.com/config/llms.txt?72",
   "level1_count": 8,
   "level2_count": 24,
   "document_count": 20412,
@@ -416,7 +416,7 @@ N级目录
 
 ```bash
 python3 src/cli.py build \
-  --root-url https://developer.huawei.com/config/llms.txt \
+  --root-url https://developer.huawei.com/config/llms.txt?72 \
   --output-dir outputs/current \
   --download-md \
   --xlsx
@@ -426,7 +426,7 @@ python3 src/cli.py build \
 
 | 参数 | 说明 | 默认值 |
 | --- | --- | --- |
-| `--root-url` | 鸿蒙文档中心 llms URL | `https://developer.huawei.com/config/llms.txt` |
+| `--root-url` | 鸿蒙文档中心 llms URL | `https://developer.huawei.com/config/llms.txt?72` |
 | `--root-file` | 本地主索引文件，优先级高于 URL | 空 |
 | `--output-dir` | 输出目录 | `outputs/current` |
 | `--download-md` | 是否下载 Markdown 正文 | 开启 |
@@ -457,7 +457,7 @@ python3 src/cli.py build \
 
 ### 11.1 当前版本验收
 
-1. 能从 `https://developer.huawei.com/config/llms.txt` 成功解析一级目录和二级 llms。
+1. 能从 `https://developer.huawei.com/config/llms.txt?72` 成功解析一级目录和二级 llms。
 2. 能成功解析 24 个二级 llms 中的文档链接；数量以线上实时结果为准。
 3. 能生成 `manifest.xlsx`，且包含 `md地址` 和所有目录层级列。
 4. 能生成 `manifest.jsonl`、`tree.json`、`run_report.json`。

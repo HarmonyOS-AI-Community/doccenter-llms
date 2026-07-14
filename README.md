@@ -7,7 +7,7 @@
 主索引地址：
 
 ```text
-https://developer.huawei.com/config/llms.txt
+https://developer.huawei.com/config/llms.txt?72
 ```
 
 ## 功能
@@ -162,7 +162,7 @@ outputs/current/manifest.xlsx
 
 | 参数 | 说明 |
 | --- | --- |
-| `--root-url` | 鸿蒙文档中心 llms 地址，默认 `https://developer.huawei.com/config/llms.txt` |
+| `--root-url` | 鸿蒙文档中心 llms 地址，默认 `https://developer.huawei.com/config/llms.txt?72` |
 | `--root-file` | 使用本地主索引文件，优先级高于 `--root-url` |
 | `--output-dir` | 输出目录，默认建议使用 `outputs/current` |
 | `--limit-per-level2 100` | 每个二级目录最多处理 100 篇，用于验证 |
