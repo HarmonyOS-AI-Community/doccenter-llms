@@ -87,6 +87,19 @@ class BuildResult:
     duplicate_output_path_count: int = 0
 
 
+def log(message: str) -> None:
+    timestamp = dt.datetime.now().strftime("%H:%M:%S")
+    print(f"[{timestamp}] {message}", flush=True)
+
+
+def log_progress(prefix: str, done: int, total: int, every: int = 50, force: bool = False) -> None:
+    if total == 0:
+        return
+    if force or done == total or done == 1 or done % every == 0:
+        percent = done / total * 100
+        log(f"{prefix}: {done}/{total} ({percent:.1f}%)")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -100,12 +113,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    print(
-        "Done: "
-        f"documents={len(result.records)}, "
-        f"failures={len(result.failures)}, "
-        f"max_depth={result.max_title_depth}"
-    )
+    success_count = sum(1 for record in result.records if record.download_status == "success")
+    failed_count = sum(1 for record in result.records if record.download_status == "failed")
+    skipped_count = sum(1 for record in result.records if record.download_status == "skipped")
+    log("完成")
+    log(f"总结：文档 {len(result.records)} 篇；下载成功 {success_count}；下载失败 {failed_count}；跳过 {skipped_count}；失败记录 {len(result.failures)}；最大目录深度 {result.max_title_depth}。")
     return 0
 
 
@@ -143,8 +155,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def run_build(args: argparse.Namespace) -> BuildResult:
     output_dir = Path(args.output_dir).expanduser().resolve()
+    log(f"准备输出目录：{output_dir}")
     prepare_output_dir(output_dir)
 
+    log("开始获取主索引 llms.txt")
     root_text = read_text_source(args.root_file, args.root_url, args.timeout, args.retry)
     (output_dir / "llms").mkdir(parents=True, exist_ok=True)
     (output_dir / "llms" / "root_llms.txt").write_text(root_text, encoding="utf-8")
@@ -154,6 +168,8 @@ def run_build(args: argparse.Namespace) -> BuildResult:
         raise RuntimeError("No second-level llms entries found in root llms.")
 
     root_update_time = extract_update_time(root_text)
+    log(f"主索引解析完成：一级目录 {len({entry.level1 for entry in level2_entries})} 个，二级 llms {len(level2_entries)} 个")
+    log("开始下载二级 llms 原始文本")
     raw_level2, fetch_failures = fetch_level2_texts(
         level2_entries,
         output_dir / "llms",
@@ -164,6 +180,7 @@ def run_build(args: argparse.Namespace) -> BuildResult:
 
     failures: list[Failure] = fetch_failures[:]
     records: list[DocumentRecord] = []
+    log("开始解析二级 llms 中的 Markdown 链接")
     for entry in level2_entries:
         text = raw_level2.get(entry.alias)
         if text is None:
@@ -171,6 +188,7 @@ def run_build(args: argparse.Namespace) -> BuildResult:
         docs, parse_failures = parse_level2_docs(entry, text, args.limit_per_level2)
         failures.extend(parse_failures)
         records.extend(docs)
+        log(f"解析 {entry.alias}: {len(docs)} 篇")
 
     for idx, record in enumerate(records, start=1):
         record.index = idx
@@ -179,6 +197,7 @@ def run_build(args: argparse.Namespace) -> BuildResult:
 
     duplicate_output_path_count = 0
     if args.download_md:
+        log(f"开始下载 Markdown 正文：{len(records)} 篇，并发 {args.concurrency}")
         duplicate_output_path_count = download_markdown_records(
             records,
             output_dir / "markdown",
@@ -188,6 +207,7 @@ def run_build(args: argparse.Namespace) -> BuildResult:
             omit_level2_directory=args.omit_level2_directory,
         )
     else:
+        log("跳过 Markdown 正文下载，仅生成清单路径")
         assign_paths_without_download(records, output_dir / "markdown", args.omit_level2_directory)
 
     failures.extend(
@@ -204,9 +224,13 @@ def run_build(args: argparse.Namespace) -> BuildResult:
 
     max_depth = max((record.title_depth for record in records), default=0)
     if args.jsonl:
+        log("写入 manifest.jsonl")
         write_jsonl(output_dir / "manifest.jsonl", records)
+    log("写入 tree.json")
     write_tree_json(output_dir / "tree.json", records, args.omit_level2_directory)
+    log("写入 failures.jsonl")
     write_failures(output_dir / "failures.jsonl", failures)
+    log("写入 run_report.json")
     write_run_report(
         output_dir / "run_report.json",
         result=BuildResult(
@@ -222,6 +246,7 @@ def run_build(args: argparse.Namespace) -> BuildResult:
         output_dir=output_dir,
     )
     if args.xlsx:
+        log("写入 manifest.xlsx")
         write_workbook(
             output_dir / "manifest.xlsx",
             records,
@@ -329,13 +354,19 @@ def fetch_level2_texts(
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as executor:
         futures = [executor.submit(fetch_one, entry) for entry in entries]
+        total = len(futures)
+        done = 0
         for future in concurrent.futures.as_completed(futures):
             entry, text, error = future.result()
+            done += 1
             if text is None:
                 failures.append(Failure(stage="level2_fetch", url=entry.url, alias=entry.alias, message=error or "unknown"))
+                log(f"二级 llms 下载失败：{entry.alias} - {error}")
+                log_progress("二级 llms 下载进度", done, total, every=5)
                 continue
             raw[entry.alias] = text
             (llms_dir / f"docs-{entry.alias}.txt").write_text(text, encoding="utf-8")
+            log_progress("二级 llms 下载进度", done, total, every=5)
     return raw, failures
 
 
@@ -432,14 +463,19 @@ def download_markdown_records(
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, concurrency)) as executor:
         futures = [executor.submit(download_one, record) for record in records]
+        total = len(futures)
+        done = 0
         for future in concurrent.futures.as_completed(futures):
             record, text, error = future.result()
+            done += 1
             record.fetched_at = now
             if text is None:
                 record.download_status = "failed"
                 record.failure_reason = error or "unknown"
                 record.md_filename = sanitize_path_part(record.leaf_title) + ".md"
                 record.local_relative_path = str(build_relative_path(record, record.md_filename, omit_level2_directory))
+                log(f"Markdown 下载失败：{record.alias} / {record.title_path} - {error}")
+                log_progress("Markdown 下载进度", done, total, every=50)
                 continue
 
             main_title = extract_markdown_main_title(text) or record.leaf_title
@@ -461,6 +497,7 @@ def download_markdown_records(
             record.md_filename = filename
             record.local_relative_path = str(relative_path)
             record.download_status = "success"
+            log_progress("Markdown 下载进度", done, total, every=50)
 
     return duplicate_count
 

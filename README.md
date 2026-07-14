@@ -174,6 +174,15 @@ outputs/current/manifest.xlsx
 
 ## 查看运行结果
 
+运行过程中会输出阶段日志和下载进度，例如：
+
+```text
+[10:30:01] 开始获取主索引 llms.txt
+[10:30:03] 二级 llms 下载进度: 5/24 (20.8%)
+[10:30:12] Markdown 下载进度: 100/1826 (5.5%)
+[10:31:20] 总结：文档 1826 篇；下载成功 1826；下载失败 0；跳过 0；失败记录 0；最大目录深度 11。
+```
+
 运行结束后先看报告：
 
 ```bash
@@ -222,3 +231,42 @@ python3 src/cli.py build \
 - 解析失败：0
 - 最大标题拆分深度：11
 - 二级 llms 原文副本：24 个
+
+## Windows 便携包
+
+可以生成一个 Windows 可直接使用的目录包，里面包含：
+
+- Windows embeddable Python
+- `openpyxl` 等依赖
+- `src/cli.py`
+- `run.cmd`
+
+在 macOS / Linux 上执行：
+
+```bash
+python3 tools/build_windows_portable.py
+```
+
+生成目录：
+
+```text
+dist/doccenter-llms-windows/
+```
+
+把这个目录复制到 Windows 后，双击：
+
+```text
+run.cmd
+```
+
+默认会执行全量下载：
+
+```cmd
+python\python.exe src\cli.py build --output-dir outputs\current --concurrency 16 --retry 3 --timeout 30
+```
+
+也可以在 Windows 命令行里传参数，例如每个二级目录只下载 100 篇：
+
+```cmd
+run.cmd build --output-dir outputs\current --limit-per-level2 100 --concurrency 16 --retry 3 --timeout 30
+```
